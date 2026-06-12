@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>個人情報クイズ</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Bebas+Neue&display=swap');
+
+:root {
+  --bg: #1a0533;
+  --surface: #2d1052;
+  --surface2: #3d1870;
+  --accent: #f5c518;
+  --correct: #2ecc71;
+  --wrong: #e74c3c;
+  --btn-a: #e74c3c;
+  --btn-b: #3498db;
+  --btn-c: #f39c12;
+  --btn-d: #2ecc71;
+  --text: #ffffff;
+  --text-dim: rgba(255,255,255,0.6);
+  --radius: 16px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; padding: 16px; overflow-x: hidden;
+}
+body::before {
+  content: ''; position: fixed; inset: 0;
+  background: radial-gradient(ellipse at 20% 20%, rgba(245,197,24,0.08) 0%, transparent 50%),
+              radial-gradient(ellipse at 80% 80%, rgba(52,152,219,0.08) 0%, transparent 50%);
+  pointer-events: none;
+}
+.screen { display: none; width: 100%; max-width: 700px; animation: fadeUp 0.4s ease; }
+.screen.active { display: flex; flex-direction: column; align-items: center; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+/* 名前入力 */
+#screen-name { gap: 22px; text-align: center; }
+.logo-badge { background: var(--accent); color: var(--bg); font-family: 'Bebas Neue', sans-serif; font-size: 13px; letter-spacing: 4px; padding: 6px 18px; border-radius: 20px; display: inline-block; }
+.main-title { font-size: clamp(30px, 8vw, 52px); font-weight: 900; line-height: 1.1; }
+.main-title .highlight { color: var(--accent); display: block; }
+
+.pass-notice {
+  width: 100%; background: rgba(245,197,24,0.1); border: 1px solid rgba(245,197,24,0.3);
+  border-radius: 12px; padding: 14px 20px; font-size: 14px; line-height: 1.7;
+}
+.pass-notice strong { color: var(--accent); }
+
+.doc-reminder {
+  width: 100%; background: var(--surface); border: 2px solid var(--surface2);
+  border-radius: 12px; padding: 18px 20px; display: flex; gap: 14px; align-items: center; text-align: left;
+}
+.doc-reminder .doc-icon { font-size: 32px; flex-shrink: 0; }
+.doc-reminder .doc-txt { font-size: 14px; line-height: 1.6; }
+.doc-reminder .doc-txt strong { display: block; margin-bottom: 2px; }
+.doc-reminder .doc-txt span { color: var(--text-dim); font-size: 12px; }
+
+.name-card { width: 100%; background: var(--surface); border: 2px solid rgba(245,197,24,0.3); border-radius: 20px; padding: 26px 24px; display: flex; flex-direction: column; gap: 14px; }
+.name-card label { font-size: 15px; font-weight: 700; color: var(--text-dim); text-align: left; }
+.name-input-wrap { display: flex; flex-direction: column; gap: 10px; }
+.name-input-wrap select, .name-input-wrap input {
+  width: 100%; background: var(--surface2); border: 2px solid rgba(255,255,255,0.1);
+  border-radius: 10px; color: var(--text); font-family: 'Noto Sans JP', sans-serif;
+  font-size: 16px; padding: 12px 16px; -webkit-appearance: none;
+}
+.name-input-wrap select:focus, .name-input-wrap input:focus { outline: none; border-color: var(--accent); }
+.name-input-wrap input::placeholder { color: var(--text-dim); }
+
+.start-btn { width: 100%; padding: 20px; background: var(--accent); border: none; border-radius: var(--radius); color: var(--bg); font-family: 'Noto Sans JP', sans-serif; font-size: 20px; font-weight: 900; cursor: pointer; transition: all 0.2s; letter-spacing: 2px; }
+.start-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 32px rgba(245,197,24,0.4); }
+.admin-link { font-size: 13px; color: var(--text-dim); cursor: pointer; text-decoration: underline; background: none; border: none; font-family: 'Noto Sans JP', sans-serif; }
+.admin-link:hover { color: var(--accent); }
+
+/* クイズ */
+#screen-quiz { gap: 16px; }
+.quiz-header { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.progress-wrap { flex: 1; background: var(--surface); border-radius: 8px; height: 8px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); border-radius: 8px; transition: width 0.5s ease; box-shadow: 0 0 10px rgba(245,197,24,0.5); }
+.q-counter { font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--accent); white-space: nowrap; min-width: 60px; text-align: right; }
+.score-display { background: var(--surface); border-radius: 10px; padding: 6px 14px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.score-display span { color: var(--accent); }
+.timer-wrap { width: 100%; display: flex; align-items: center; gap: 12px; }
+.timer-bar-wrap { flex: 1; background: var(--surface); border-radius: 8px; height: 12px; overflow: hidden; }
+.timer-bar { height: 100%; border-radius: 8px; background: linear-gradient(90deg, #2ecc71, #f39c12, #e74c3c); transition: width 0.1s linear; }
+.timer-num { font-family: 'Bebas Neue', sans-serif; font-size: 32px; color: var(--accent); min-width: 40px; text-align: center; line-height: 1; }
+.timer-num.urgent { color: var(--wrong); animation: blink 0.5s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.question-card { width: 100%; background: var(--surface); border-radius: 20px; padding: 24px; text-align: center; border: 2px solid var(--surface2); min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.q-emoji { font-size: 36px; }
+.q-text { font-size: clamp(16px, 3.5vw, 20px); font-weight: 700; line-height: 1.6; }
+.answers-grid { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.answer-btn { padding: 18px 14px; border: none; border-radius: var(--radius); color: white; font-family: 'Noto Sans JP', sans-serif; font-size: clamp(13px, 2.5vw, 15px); font-weight: 700; cursor: pointer; transition: all 0.15s; text-align: left; display: flex; align-items: center; gap: 10px; line-height: 1.5; position: relative; overflow: hidden; }
+.answer-btn:hover:not(:disabled) { filter: brightness(1.1); }
+.answer-btn:active:not(:disabled) { transform: scale(0.97); }
+.answer-btn:disabled { cursor: default; }
+.answer-btn.a { background: var(--btn-a); }
+.answer-btn.b { background: var(--btn-b); }
+.answer-btn.c { background: var(--btn-c); }
+.answer-btn.d { background: var(--btn-d); }
+.answer-btn .shape { width: 32px; height: 32px; border-radius: 8px; background: rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.answer-btn.correct { animation: correctFlash 0.6s ease; filter: brightness(1.2); box-shadow: 0 0 30px rgba(46,204,113,0.6); }
+.answer-btn.wrong { opacity: 0.4; filter: grayscale(0.5); }
+@keyframes correctFlash { 0%{transform:scale(1)} 30%{transform:scale(1.05)} 60%{transform:scale(0.98)} 100%{transform:scale(1)} }
+.oe-grid { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.oe-btn { padding: 32px 20px; border: none; border-radius: 20px; font-size: 56px; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; }
+.oe-btn.circle { background: #e74c3c; }
+.oe-btn.cross { background: #3498db; }
+.oe-btn:hover:not(:disabled) { transform: scale(1.03); }
+.oe-btn:disabled { cursor: default; }
+.oe-btn.correct { box-shadow: 0 0 40px rgba(46,204,113,0.7); filter: brightness(1.2); }
+.oe-btn.wrong { opacity: 0.3; }
+.explanation-panel { display: none; width: 100%; background: rgba(46,204,113,0.12); border: 2px solid rgba(46,204,113,0.4); border-radius: var(--radius); padding: 16px 20px; animation: fadeUp 0.3s ease; }
+.explanation-panel.wrong-panel { background: rgba(231,76,60,0.12); border-color: rgba(231,76,60,0.4); }
+.explanation-panel.active { display: block; }
+.exp-label { font-size: 12px; font-weight: 700; letter-spacing: 2px; margin-bottom: 8px; color: var(--correct); }
+.explanation-panel.wrong-panel .exp-label { color: var(--wrong); }
+.exp-text { font-size: 14px; line-height: 1.8; }
+.next-btn { width: 100%; padding: 16px; background: var(--accent); border: none; border-radius: var(--radius); color: var(--bg); font-family: 'Noto Sans JP', sans-serif; font-size: 17px; font-weight: 900; cursor: pointer; transition: all 0.2s; display: none; letter-spacing: 1px; }
+.next-btn.active { display: block; animation: fadeUp 0.3s ease; }
+.next-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(245,197,24,0.4); }
+
+/* 結果 */
+#screen-result { text-align: center; gap: 20px; }
+.result-hero { background: var(--surface); border-radius: 24px; padding: 36px 24px; width: 100%; border: 2px solid rgba(245,197,24,0.3); }
+.result-hero.pass { border-color: rgba(46,204,113,0.5); background: linear-gradient(180deg, rgba(46,204,113,0.1), var(--surface)); }
+.result-hero.fail { border-color: rgba(231,76,60,0.4); }
+.result-emoji { font-size: 64px; display: block; margin-bottom: 12px; }
+.result-label { font-size: 14px; color: var(--text-dim); letter-spacing: 2px; margin-bottom: 4px; }
+.result-score { font-family: 'Bebas Neue', sans-serif; font-size: clamp(56px, 15vw, 96px); line-height: 1; }
+.result-score.pass-color { color: var(--correct); text-shadow: 0 0 40px rgba(46,204,113,0.4); }
+.result-score.fail-color { color: var(--wrong); text-shadow: 0 0 40px rgba(231,76,60,0.3); }
+.pass-stamp { display: inline-block; margin-top: 12px; padding: 8px 28px; border-radius: 50px; font-size: 20px; font-weight: 900; letter-spacing: 4px; }
+.pass-stamp.pass { background: var(--correct); color: white; }
+.pass-stamp.fail { background: var(--wrong); color: white; }
+.result-sub { font-size: 15px; color: var(--text-dim); margin-top: 12px; }
+.result-message { font-size: 17px; font-weight: 700; margin-top: 12px; line-height: 1.6; }
+.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
+.stat-card { background: var(--surface); border-radius: var(--radius); padding: 16px 8px; text-align: center; }
+.stat-icon { font-size: 24px; display: block; margin-bottom: 4px; }
+.stat-num { font-family: 'Bebas Neue', sans-serif; font-size: 32px; color: var(--accent); }
+.stat-label { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+.wrong-review { width: 100%; background: var(--surface); border-radius: var(--radius); padding: 20px; text-align: left; }
+.wrong-review h3 { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--wrong); letter-spacing: 2px; margin-bottom: 14px; }
+.wrong-item { padding: 12px 0; border-bottom: 1px solid var(--surface2); font-size: 13px; line-height: 1.7; }
+.wrong-item:last-child { border-bottom: none; }
+.wrong-q { font-weight: 700; margin-bottom: 4px; }
+.wrong-ans { color: var(--correct); font-size: 12px; }
+.result-btns { display: flex; gap: 10px; width: 100%; }
+.retry-btn, .home-btn { flex: 1; padding: 16px; border: none; border-radius: var(--radius); font-family: 'Noto Sans JP', sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+.retry-btn { background: var(--accent); color: var(--bg); }
+.home-btn { background: var(--surface); color: var(--text); border: 2px solid var(--surface2); }
+.retry-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(245,197,24,0.4); }
+.home-btn:hover { border-color: var(--accent); }
+.retry-btn.big { font-size: 18px; padding: 18px; }
+
+/* 管理者 */
+#screen-admin { gap: 20px; }
+.admin-header { width: 100%; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.admin-header h2 { font-family: 'Bebas Neue', sans-serif; font-size: 28px; color: var(--accent); letter-spacing: 2px; }
+.admin-btn-group { display: flex; gap: 8px; }
+.cloud-status { width: 100%; font-size: 13px; padding: 8px 14px; border-radius: 8px; text-align: center; }
+.cloud-status.on { background: rgba(46,204,113,0.15); color: var(--correct); border: 1px solid rgba(46,204,113,0.3); }
+.cloud-status.off { background: rgba(255,255,255,0.05); color: var(--text-dim); border: 1px solid var(--surface2); }
+.admin-sub-btn { padding: 8px 16px; border: 1px solid var(--surface2); border-radius: 8px; background: var(--surface); color: var(--text); font-family: 'Noto Sans JP', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+.admin-sub-btn:hover { border-color: var(--accent); color: var(--accent); }
+.admin-sub-btn.danger:hover { border-color: var(--wrong); color: var(--wrong); }
+.admin-summary { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.summary-card { background: var(--surface); border: 1px solid var(--surface2); border-radius: var(--radius); padding: 16px 8px; text-align: center; }
+.summary-num { font-family: 'Bebas Neue', sans-serif; font-size: 34px; color: var(--accent); }
+.summary-num.green { color: var(--correct); }
+.summary-label { font-size: 11px; color: var(--text-dim); margin-top: 4px; }
+.dept-filter { width: 100%; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.dept-filter label { font-size: 13px; color: var(--text-dim); }
+.dept-filter select { background: var(--surface); border: 1px solid var(--surface2); border-radius: 8px; color: var(--text); font-family: 'Noto Sans JP', sans-serif; font-size: 14px; padding: 8px 12px; -webkit-appearance: none; cursor: pointer; }
+.admin-table-wrap { width: 100%; background: var(--surface); border-radius: var(--radius); overflow: auto; border: 1px solid var(--surface2); }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.admin-table th { background: var(--surface2); padding: 12px 14px; text-align: left; font-size: 12px; color: var(--text-dim); letter-spacing: 1px; white-space: nowrap; }
+.admin-table td { padding: 12px 14px; border-bottom: 1px solid var(--surface2); vertical-align: middle; }
+.admin-table tr:last-child td { border-bottom: none; }
+.admin-table tr:hover td { background: rgba(255,255,255,0.03); }
+.badge-dept { display: inline-block; background: rgba(52,152,219,0.2); color: #5dade2; border: 1px solid rgba(52,152,219,0.4); border-radius: 20px; padding: 3px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.badge-pass { display: inline-block; border-radius: 20px; padding: 3px 12px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.badge-pass.yes { background: rgba(46,204,113,0.2); color: var(--correct); border: 1px solid rgba(46,204,113,0.4); }
+.badge-pass.no { background: rgba(231,76,60,0.2); color: var(--wrong); border: 1px solid rgba(231,76,60,0.4); }
+.score-pct { font-family: 'Bebas Neue', sans-serif; font-size: 20px; }
+
+@media (max-width: 480px) {
+  .answers-grid { grid-template-columns: 1fr; }
+  .oe-btn { padding: 24px; font-size: 44px; }
+  .admin-summary { grid-template-columns: repeat(2,1fr); }
+  .admin-table { font-size: 12px; }
+  .admin-table th, .admin-table td { padding: 10px 8px; }
+}
+</style>
+</head>
+<body>
+
+<!-- 名前入力 -->
+<div id="screen-name" class="screen active">
+  <div class="logo-badge">PERSONAL INFO PROTECTION</div>
+  <h1 class="main-title">個人情報<span class="highlight">クイズ</span></h1>
+
+  <div class="doc-reminder">
+    <span class="doc-icon">📖</span>
+    <div class="doc-txt">
+      <strong>まず「学習資料」を読みましたか?</strong>
+      <span>資料を読んでからクイズに挑戦してください。読んでいない方は先に資料を確認しましょう。</span>
+    </div>
+  </div>
+
+  <div class="pass-notice">
+    全20問・<strong>18問以上（90%）で合格</strong>です。<br>
+    合格するまで何度でも挑戦できます。難しい問題もあります。落ち着いて考えましょう。
+  </div>
+
+  <div class="name-card">
+    <label>あなたの情報を入力してください</label>
+    <div class="name-input-wrap">
+      <select id="inputDept">
+        <option value="">── 部署を選んでください ──</option>
+        <option>本館2階</option><option>本館3階</option><option>本館4階</option>
+        <option>新館2階</option><option>新館3階</option><option>看護部</option>
+        <option>リハビリ</option><option>栄養科</option><option>デイケア</option>
+        <option>居宅介護支援</option><option>ヘルパー</option><option>事務</option>
+        <option>相談</option><option>予防</option>
+      </select>
+      <input type="text" id="inputName" placeholder="名前を入力してください" maxlength="20">
+    </div>
+  </div>
+
+  <button class="start-btn" onclick="startQuiz()">クイズを始める！</button>
+  <button class="admin-link" onclick="showAdmin()">📊 管理者画面</button>
+</div>
+
+<!-- クイズ -->
+<div id="screen-quiz" class="screen">
+  <div class="quiz-header">
+    <div class="progress-wrap"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="q-counter" id="qCounter">1 / 20</div>
+    <div class="score-display">正解 <span id="scoreDisplay">0</span></div>
+  </div>
+  <div class="timer-wrap">
+    <div class="timer-bar-wrap"><div class="timer-bar" id="timerBar"></div></div>
+    <div class="timer-num" id="timerNum">20</div>
+  </div>
+  <div class="question-card">
+    <div class="q-emoji" id="qEmoji"></div>
+    <div class="q-text" id="qText"></div>
+  </div>
+  <div class="answers-grid" id="answersGrid"></div>
+  <div class="oe-grid" id="oeGrid" style="display:none"></div>
+  <div class="explanation-panel" id="explanationPanel">
+    <div class="exp-label" id="expLabel">✅ 正解！</div>
+    <div class="exp-text" id="expText"></div>
+  </div>
+  <button class="next-btn" id="nextBtn" onclick="nextQuestion()">つぎへ →</button>
+</div>
+
+<!-- 結果 -->
+<div id="screen-result" class="screen">
+  <div class="result-hero" id="resultHero">
+    <span class="result-emoji" id="resultEmoji">🏆</span>
+    <div class="result-label">あなたの正解率</div>
+    <div class="result-score" id="resultScore">0%</div>
+    <div class="pass-stamp" id="passStamp">合格</div>
+    <div class="result-sub" id="resultSub"></div>
+    <div class="result-sub" id="resultDate" style="font-size:13px;margin-top:4px;"></div>
+    <div class="result-message" id="resultMessage"></div>
+  </div>
+  <div class="stats-grid">
+    <div class="stat-card"><span class="stat-icon">✅</span><div class="stat-num" id="statCorrect">0</div><div class="stat-label">正解</div></div>
+    <div class="stat-card"><span class="stat-icon">❌</span><div class="stat-num" id="statWrong">0</div><div class="stat-label">不正解</div></div>
+    <div class="stat-card"><span class="stat-icon">🎯</span><div class="stat-num">18</div><div class="stat-label">合格ライン</div></div>
+  </div>
+  <div class="wrong-review" id="wrongReview">
+    <h3>❌ まちがえた問題（復習しましょう）</h3>
+    <div id="wrongList"></div>
+  </div>
+  <div class="result-btns" id="resultBtns"></div>
+</div>
+
+<!-- 管理者 -->
+<div id="screen-admin" class="screen">
+  <div class="admin-header">
+    <h2>📊 管理者画面</h2>
+    <div class="admin-btn-group">
+      <button class="admin-sub-btn" onclick="openCloudSetting()">☁ クラウド連携の設定</button>
+      <button class="admin-sub-btn" onclick="exportCSV()">📥 CSV出力</button>
+      <button class="admin-sub-btn danger" onclick="clearData()">🗑️ 削除</button>
+      <button class="admin-sub-btn" onclick="goHome()">← 戻る</button>
+    </div>
+  </div>
+  <div id="cloudStatus" class="cloud-status"></div>
+  <div class="admin-summary">
+    <div class="summary-card"><div class="summary-num" id="summaryPeople">0</div><div class="summary-label">受験した人数</div></div>
+    <div class="summary-card"><div class="summary-num green" id="summaryPassed">0</div><div class="summary-label">合格者数</div></div>
+    <div class="summary-card"><div class="summary-num" id="summaryRate">0%</div><div class="summary-label">合格率</div></div>
+    <div class="summary-card"><div class="summary-num" id="summaryAttempts">0</div><div class="summary-label">のべ挑戦回数</div></div>
+  </div>
+  <div class="dept-filter">
+    <label>部署で絞り込む：</label>
+    <select id="filterDept" onchange="renderAdminTable()">
+      <option value="">すべての部署</option>
+      <option>本館2階</option><option>本館3階</option><option>本館4階</option>
+      <option>新館2階</option><option>新館3階</option><option>看護部</option>
+      <option>リハビリ</option><option>栄養科</option><option>デイケア</option>
+      <option>居宅介護支援</option><option>ヘルパー</option><option>事務</option>
+      <option>相談</option><option>予防</option>
+    </select>
+  </div>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead><tr><th>日時</th><th>部署</th><th>名前</th><th>正解</th><th>正解率</th><th>合否</th></tr></thead>
+      <tbody id="adminTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const ALL_QUESTIONS = [
+  { emoji:'🔑', text:'休憩に入る前、自分のロッカーに 私物のメモ帳を入れて カギをかけ忘れた。 業務には関係ない私物だが?', type:'4choice',
+    answers:[{text:'私物だけなので 問題ない',correct:false},{text:'メモに利用者名がなければOK',correct:false},{text:'内容に関わらず 必ずカギをかける',correct:true},{text:'同僚に見張りを頼めばOK',correct:false}],
+    time:25, explanation:'メモ帳に利用者名を書いている可能性も。 私物・業務を問わず、 ロッカーは常に施錠が原則。' },
+  { emoji:'📱', text:'レク中、利用者がとても良い笑顔。 施設のカメラが手元になく、 自分のスマホで撮って あとで施設のPCに移すつもり。', type:'4choice',
+    answers:[{text:'すぐ移すなら 一時的にOK',correct:false},{text:'良い表情の記録だからOK',correct:false},{text:'本人の同意があればOK',correct:false},{text:'私物では撮らず 施設のカメラを取りに行く',correct:true}],
+    time:30, explanation:'「あとで移す」間に紛失・流出のリスク。 一時的でも私物撮影はしない。 撮影は必ず施設の機器で。' },
+  { emoji:'🛗', text:'エレベーターに 同僚と二人きり。 小声なら 利用者の申し送りをしてもよい。', type:'oe',
+    answers:[{text:'⭕ OK',correct:false},{text:'❌ ダメ',correct:true}],
+    time:20, explanation:'扉が開けば誰が乗ってくるか分からない。 小声でも 公共空間での申し送りはNG。' },
+  { emoji:'📞', text:'「長男の田中です。母の今日の様子を」と電話。 名前も続柄も名乗っている。 すぐ答えてよい?', type:'4choice',
+    answers:[{text:'名乗っているので 答えてよい',correct:false},{text:'声が男性なら 長男で間違いない',correct:false},{text:'登録済みの番号へ かけ直して確認する',correct:true},{text:'簡単な内容だけなら 答えてよい',correct:false}],
+    time:30, explanation:'名乗りだけでは本人確認にならない。 なりすましの可能性も。 登録番号への折り返しが鉄則。' },
+  { emoji:'📋', text:'記録を書いている途中、 ナースコール。 すぐ戻るつもりで PCを開いたまま向かった。', type:'oe',
+    answers:[{text:'⭕ OK',correct:false},{text:'❌ ダメ',correct:true}],
+    time:20, explanation:'「すぐ戻る」が一番危険。 一瞬でも離れるなら 画面ロック（Win+L）を。' },
+  { emoji:'💻', text:'共用PCで記録入力後、 次の人もすぐ使うと言うので ログインしたまま 席を譲った。 これは?', type:'4choice',
+    answers:[{text:'次の人がすぐ使うならOK',correct:false},{text:'自分の権限で 別人が操作することになる',correct:true},{text:'同じ部署ならOK',correct:false},{text:'画面を見なければOK',correct:false}],
+    time:30, explanation:'あなたのIDで他人が操作すると、 記録の責任が曖昧に。 必ずログアウトしてから交代を。' },
+  { emoji:'🗑️', text:'利用者名入りの書類を 誤って2枚印刷。 1枚は使うが、 不要な1枚はどうする?', type:'4choice',
+    answers:[{text:'メモ用紙として裏面を再利用',correct:false},{text:'破ってゴミ箱',correct:false},{text:'シュレッダーにかける',correct:true},{text:'丸めて燃えるゴミへ',correct:false}],
+    time:25, explanation:'名前入りは裏紙利用も厳禁。 破いても復元される恐れ。 シュレッダー一択。' },
+  { emoji:'👨‍👩‍👧', text:'利用者の娘から 「同室のBさん、最近元気がないけど 何かあった?」と心配そうに聞かれた。', type:'4choice',
+    answers:[{text:'心配しているので 軽く伝える',correct:false},{text:'体調くらいなら 教えてよい',correct:false},{text:'他の利用者のことは お話しできないと伝える',correct:true},{text:'Bさんの家族に確認してから答える',correct:false}],
+    time:30, explanation:'善意でも 他の利用者の情報は family にも話さない。 丁寧にお断りするのが正解。' },
+  { emoji:'📠', text:'FAX送信先を1けた間違えた。 まだ誰からも連絡はない。 まず何をする?', type:'4choice',
+    answers:[{text:'誤送信先に電話で謝罪し 破棄を依頼して終了',correct:false},{text:'相手から連絡が来たら対応する',correct:false},{text:'まず上司に報告し 施設の手順に従う',correct:true},{text:'正しい番号に送り直して終了',correct:false}],
+    time:30, explanation:'個人で処理せず まず報告。 施設として記録・対応が必要。 相手対応も組織で行う。' },
+  { emoji:'📷', text:'職員同士の集合写真。 背景に 利用者名の貼られた予定表が 小さく写り込んだ。 個人のSNSに投稿してよい?', type:'oe',
+    answers:[{text:'⭕ OK',correct:false},{text:'❌ ダメ',correct:true}],
+    time:25, explanation:'小さくても拡大で読める。 職員の写真でも 背景の情報に注意。 投稿前に必ず確認を。' },
+  { emoji:'💾', text:'研修の資料作成が終わらず、 利用者情報を含むファイルを USBで持ち帰り 自宅で仕上げたい。', type:'oe',
+    answers:[{text:'⭕ OK',correct:false},{text:'❌ ダメ',correct:true}],
+    time:20, explanation:'理由を問わず データの持ち出しは厳禁。 USBは紛失リスク大。 業務は施設内で完結。' },
+  { emoji:'🪧', text:'昔から使っている 氏名入りの予定ボード。 廊下から面会者に見えるが、 長年問題は起きていない。 このままでよい?', type:'4choice',
+    answers:[{text:'長年問題ないので そのまま',correct:false},{text:'見えない位置への移動や 目隠しを検討する',correct:true},{text:'字を小さくすればよい',correct:false},{text:'面会時間だけ隠せばよい',correct:false}],
+    time:30, explanation:'「今まで大丈夫」は理由にならない。 第三者に見える掲示は改善対象。 配置やイニシャル化を。' },
+  { emoji:'🍱', text:'休憩室で同僚と、 担当利用者の困った言動について 笑い話として話した。', type:'oe',
+    answers:[{text:'⭕ OK',correct:false},{text:'❌ ダメ',correct:true}],
+    time:20, explanation:'休憩室でも 尊厳を傷つける話はNG。 「自分が言われたら」を 常に考える。' },
+  { emoji:'🪪', text:'退勤後、名札をつけたまま スーパーへ。 制服は脱いでいる。 名札だけなら問題ない?', type:'4choice',
+    answers:[{text:'制服を脱いでいれば問題ない',correct:false},{text:'買い物だけなら問題ない',correct:false},{text:'施設名から利用者を特定される 恐れがあり外す',correct:true},{text:'近所でなければ問題ない',correct:false}],
+    time:30, explanation:'名札の施設名+目撃情報で 利用者特定につながる恐れ。 退勤時は必ず外してカバンへ。' },
+  { emoji:'🧓', text:'利用者のCさんから 「同じ部屋のDさん、昔は何の仕事を していたの?」と聞かれた。 あなたは知っている。', type:'4choice',
+    answers:[{text:'知っているので教える',correct:false},{text:'差し支えない範囲で教える',correct:false},{text:'「Dさんご本人に 聞いてみては」と返す',correct:true},{text:'「知りません」と答える',correct:false}],
+    time:30, explanation:'利用者同士でも 経歴を勝手に話さない。 本人につなぐのが最も適切。' },
+  { emoji:'📢', text:'夜勤の申し送り。 スタッフルームが使用中だったので 廊下の隅で手短に済ませた。', type:'oe',
+    answers:[{text:'⭕ OK',correct:false},{text:'❌ ダメ',correct:true}],
+    time:20, explanation:'場所が空くのを待つか 別室を確保する。 申し送りは秘密情報の塊。 必ず人目のない室内で。' },
+  { emoji:'📬', text:'利用者宛の手紙が届いた。 認知症があり 内容を理解できるか心配なので、 先に開けて確認してから渡したい。', type:'oe',
+    answers:[{text:'⭕ OK',correct:false},{text:'❌ ダメ',correct:true}],
+    time:25, explanation:'本人の許可なく信書を開封すると 法律違反。 心配な場合は 家族や上司と相談を。' },
+  { emoji:'📚', text:'外部の事例研究会で発表したい。 氏名を黒く塗りつぶした記録を コピーして持ち出す予定。 加工したので問題ない?', type:'4choice',
+    answers:[{text:'黒塗りしたので問題ない',correct:false},{text:'外部発表なので問題ない',correct:false},{text:'透けて見える恐れがあり 許可と完全な加工が必要',correct:true},{text:'コピーなら原本でないのでOK',correct:false}],
+    time:30, explanation:'黒塗りは透けることがある。 持ち出しには許可が必須。 特定できない完全な加工を。' },
+  { emoji:'👀', text:'同僚が利用者記録を 机に広げたまま 休憩に行ってしまった。 あなたはどうする?', type:'4choice',
+    answers:[{text:'自分の担当ではないので 放っておく',correct:false},{text:'写真を撮って 後で注意する',correct:false},{text:'声をかけるか 自分で片付け、 チームで守る',correct:true},{text:'すぐ上司に報告だけする',correct:false}],
+    time:30, explanation:'個人情報は全員で守るもの。 責めるより 守り合う文化を。 まず安全に片付ける。' },
+  { emoji:'🚨', text:'⭐ 利用者のケアファイルが 見当たらない。 もう一度よく探せば 出てくる気もする。 まず何をする?', type:'4choice',
+    answers:[{text:'もう少し一人で探す',correct:false},{text:'親しい同僚にだけ相談',correct:false},{text:'すぐに上司へ報告する',correct:true},{text:'見つからなければ報告する',correct:false}],
+    time:30, explanation:'紛失は一刻を争う。 「隠す・後回し」が最悪。 すぐ報告した人こそ 施設を守るヒーロー。' },
+];
+
+const SHAPES = ['▲','●','■','★'];
+const COLORS = ['a','b','c','d'];
+const STORAGE_KEY = 'quiz_records_v2';
+const PASS_LINE = 18;
+const TOTAL_Q = 20;
+
+let questions = [], currentIndex = 0, score = 0, correctCount = 0;
+let wrongItems = [], timerInterval = null, timeLeft = 0, answered = false;
+let currentUser = { name:'', dept:'' };
+
+function shuffle(arr){ const a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function showScreen(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); window.scrollTo(0,0); }
+function loadRecords(){ try{return JSON.parse(localStorage.getItem(STORAGE_KEY))||[];}catch(e){return [];} }
+function saveRecord(r){ const recs=loadRecords(); recs.push(r); localStorage.setItem(STORAGE_KEY, JSON.stringify(recs)); }
+
+function startQuiz(){
+  const dept=document.getElementById('inputDept').value;
+  const name=document.getElementById('inputName').value.trim();
+  if(!dept){alert('部署を選んでください。');return;}
+  if(!name){alert('名前を入力してください。');return;}
+  currentUser={name,dept};
+  questions=shuffle(ALL_QUESTIONS); // 全20問・順番のみシャッフル
+  currentIndex=0; score=0; correctCount=0; wrongItems=[];
+  showScreen('screen-quiz'); renderQuestion();
+}
+
+function renderQuestion(){
+  const q=questions[currentIndex]; answered=false;
+  document.getElementById('progressFill').style.width=(currentIndex/questions.length*100)+'%';
+  document.getElementById('qCounter').textContent=(currentIndex+1)+' / '+questions.length;
+  document.getElementById('scoreDisplay').textContent=correctCount;
+  document.getElementById('qEmoji').textContent=q.emoji;
+  document.getElementById('qText').textContent=q.text;
+  const panel=document.getElementById('explanationPanel');
+  panel.classList.remove('active','wrong-panel');
+  document.getElementById('nextBtn').classList.remove('active');
+  const grid4=document.getElementById('answersGrid'), gridOE=document.getElementById('oeGrid');
+  if(q.type==='oe'){
+    grid4.style.display='none'; gridOE.style.display='grid';
+    gridOE.innerHTML=`<button class="oe-btn circle" onclick="selectOE(this,0)">⭕</button><button class="oe-btn cross" onclick="selectOE(this,1)">❌</button>`;
+  }else{
+    gridOE.style.display='none'; grid4.style.display='grid';
+    const sh=shuffle(q.answers.map((a,i)=>({...a,origIdx:i})));
+    grid4.innerHTML=sh.map((a,i)=>`<button class="answer-btn ${COLORS[i]}" onclick="selectAnswer(this,${a.correct})" data-correct="${a.correct}"><span class="shape">${SHAPES[i]}</span><span>${a.text}</span></button>`).join('');
+  }
+  startTimer(q.time);
+}
+
+function startTimer(sec){
+  clearInterval(timerInterval); timeLeft=sec;
+  document.getElementById('timerNum').textContent=timeLeft;
+  document.getElementById('timerBar').style.width='100%';
+  document.getElementById('timerNum').classList.remove('urgent');
+  timerInterval=setInterval(()=>{
+    timeLeft--; document.getElementById('timerNum').textContent=timeLeft;
+    document.getElementById('timerBar').style.width=(timeLeft/sec*100)+'%';
+    if(timeLeft<=5)document.getElementById('timerNum').classList.add('urgent');
+    if(timeLeft<=0){clearInterval(timerInterval);timeUp();}
+  },1000);
+}
+
+function timeUp(){
+  if(answered)return; answered=true;
+  const q=questions[currentIndex];
+  revealAnswer(false,q); showExplanation(false,q.explanation);
+  wrongItems.push({q:q.text,ans:q.answers.find(a=>a.correct)?.text||''});
+}
+
+function selectAnswer(btn,isCorrect){
+  if(answered)return; answered=true; clearInterval(timerInterval);
+  const q=questions[currentIndex];
+  revealAnswer(isCorrect,q,btn); showExplanation(isCorrect,q.explanation);
+  if(isCorrect)correctCount++; else wrongItems.push({q:q.text,ans:q.answers.find(a=>a.correct)?.text||''});
+}
+
+function selectOE(btn,idx){
+  if(answered)return; answered=true; clearInterval(timerInterval);
+  const q=questions[currentIndex]; const isCorrect=q.answers[idx].correct;
+  const btns=document.querySelectorAll('.oe-btn'); btns.forEach(b=>b.disabled=true);
+  btns.forEach((b,i)=>{ if(q.answers[i].correct)b.classList.add('correct'); else if(i===idx&&!isCorrect)b.classList.add('wrong'); });
+  showExplanation(isCorrect,q.explanation);
+  if(isCorrect)correctCount++; else wrongItems.push({q:q.text,ans:q.answers.find(a=>a.correct)?.text||''});
+}
+
+function revealAnswer(isCorrect,q,selectedBtn){
+  document.querySelectorAll('.answer-btn').forEach(btn=>{
+    btn.disabled=true; const correct=btn.dataset.correct==='true';
+    if(correct)btn.classList.add('correct');
+    else if(btn===selectedBtn&&!isCorrect)btn.classList.add('wrong');
+    else btn.classList.add('wrong');
+  });
+}
+
+function showExplanation(isCorrect,text){
+  const panel=document.getElementById('explanationPanel'); panel.classList.add('active');
+  document.getElementById('expLabel').textContent=isCorrect?'✅ 正解！':'❌ 不正解…';
+  if(!isCorrect)panel.classList.add('wrong-panel');
+  document.getElementById('expText').textContent=text;
+  document.getElementById('nextBtn').classList.add('active');
+}
+
+function nextQuestion(){
+  currentIndex++;
+  if(currentIndex>=questions.length)showResult();
+  else renderQuestion();
+}
+
+function showResult(){
+  showScreen('screen-result');
+  const pct=Math.round((correctCount/TOTAL_Q)*100);
+  const passed=correctCount>=PASS_LINE;
+  const hero=document.getElementById('resultHero');
+  const scoreEl=document.getElementById('resultScore');
+  const stamp=document.getElementById('passStamp');
+
+  hero.classList.remove('pass','fail'); scoreEl.classList.remove('pass-color','fail-color'); stamp.classList.remove('pass','fail');
+  document.getElementById('resultScore').textContent=pct+'%';
+  document.getElementById('resultSub').textContent=correctCount+' / '+TOTAL_Q+' 問正解（合格ライン：18問）';
+  document.getElementById('statCorrect').textContent=correctCount;
+  document.getElementById('statWrong').textContent=TOTAL_Q-correctCount;
+
+  if(passed){
+    hero.classList.add('pass'); scoreEl.classList.add('pass-color'); stamp.classList.add('pass');
+    document.getElementById('resultEmoji').textContent='🎉';
+    stamp.textContent='合 格';
+    document.getElementById('resultMessage').textContent=pct===100?'満点！個人情報のプロです！':'おめでとうございます！合格です。この調子で実践しましょう。';
+  }else{
+    hero.classList.add('fail'); scoreEl.classList.add('fail-color'); stamp.classList.add('fail');
+    document.getElementById('resultEmoji').textContent='💪';
+    stamp.textContent='不合格';
+    document.getElementById('resultMessage').textContent='あと'+(PASS_LINE-correctCount)+'問で合格です。まちがえた問題を確認して、もう一度挑戦しましょう。';
+  }
+
+  const wrongReview=document.getElementById('wrongReview');
+  if(wrongItems.length===0){ wrongReview.style.display='none'; }
+  else{
+    wrongReview.style.display='block';
+    document.getElementById('wrongList').innerHTML=wrongItems.map(w=>`<div class="wrong-item"><div class="wrong-q">${w.q}</div><div class="wrong-ans">✅ 正解：${w.ans}</div></div>`).join('');
+  }
+
+  // ボタン：不合格なら「もう一度挑戦」を強調
+  const btns=document.getElementById('resultBtns');
+  if(passed){
+    btns.innerHTML=`<button class="retry-btn" onclick="retryQuiz()">もう一度</button><button class="home-btn" onclick="goHome()">トップへ</button>`;
+  }else{
+    btns.innerHTML=`<button class="retry-btn big" onclick="retryQuiz()">🔄 もう一度挑戦する</button>`;
+  }
+
+  // 記録保存
+  const now=new Date();
+  const dateOnly=now.getFullYear()+'/'+(now.getMonth()+1).toString().padStart(2,'0')+'/'+now.getDate().toString().padStart(2,'0');
+  const timeOnly=now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0');
+  const dateStr=dateOnly+' '+timeOnly;
+  const record={date:dateStr,dateOnly:dateOnly,timeOnly:timeOnly,dept:currentUser.dept,name:currentUser.name,correct:correctCount,pct:pct,passed:passed};
+  saveRecord(record);
+
+  // 結果画面に回答日を表示
+  document.getElementById('resultDate').textContent='回答日：'+dateOnly+'（'+timeOnly+'）';
+
+  // クラウドへ自動送信（設定されている場合のみ）
+  sendToCloud(record);
+}
+
+// ===== クラウド送信 =====
+// 集約先URL（アプリに直接設定済み。どの端末からでも設定なしで記録が飛びます）
+const CLOUD_URL_BUILTIN = 'https://script.google.com/macros/s/AKfycbwPMXBLTAolGHnKN1FqP6MUjZzr_N8aMlhB4MlS-tFOTFEm4orm5ekpduBZlLXWhe-f/exec';
+function getCloudUrl(){ try{ return localStorage.getItem('quiz_cloud_url') || CLOUD_URL_BUILTIN; }catch(e){ return CLOUD_URL_BUILTIN; } }
+
+function sendToCloud(record){
+  const url=getCloudUrl();
+  if(!url) return; // 未設定なら何もしない
+  const payload={ date:record.dateOnly, time:record.timeOnly, dept:record.dept, name:record.name, correct:record.correct, pct:record.pct, passed:record.passed };
+  // no-corsで送信（GASはレスポンスを返すが結果確認は不要、記録はローカルにも残る）
+  fetch(url, { method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(payload) })
+    .catch(err => { /* 失敗してもローカルに記録は残っているので問題なし */ });
+}
+
+function retryQuiz(){
+  document.getElementById('inputName').value=currentUser.name;
+  document.getElementById('inputDept').value=currentUser.dept;
+  startQuiz();
+}
+function goHome(){ showScreen('screen-name'); }
+
+function showAdmin(){ renderAdminTable(); updateCloudStatus(); showScreen('screen-admin'); }
+
+// ===== クラウド連携の設定 =====
+function updateCloudStatus(){
+  const el=document.getElementById('cloudStatus');
+  const url=getCloudUrl();
+  if(url){
+    el.className='cloud-status on';
+    el.textContent='☁ クラウド連携：オン（回答記録は自動で集約先のスプレッドシートに送信されます）';
+  }else{
+    el.className='cloud-status off';
+    el.textContent='☁ クラウド連携：オフ（記録はこの端末の中だけに保存されます）';
+  }
+}
+
+function openCloudSetting(){
+  const current=getCloudUrl();
+  const url=prompt('集約先のウェブアプリURLを貼り付けてください。\n（設定手順書のSTEP8でコピーしたURL／末尾が /exec）\n\n※空欄にして「OK」を押すと連携をオフにできます。', current);
+  if(url===null) return; // キャンセル
+  const trimmed=url.trim();
+  if(trimmed===''){
+    localStorage.removeItem('quiz_cloud_url');
+    updateCloudStatus();
+    alert('クラウド連携をオフにしました。');
+    return;
+  }
+  if(!trimmed.startsWith('https://')){
+    alert('URLが正しくないようです。「https://」から始まるURLを貼り付けてください。');
+    return;
+  }
+  localStorage.setItem('quiz_cloud_url', trimmed);
+  updateCloudStatus();
+  // 接続テスト
+  if(confirm('保存しました。接続テストを行いますか?\n（テスト用の記録が1件、集約先に送られます）')){
+    sendToCloud({ dateOnly:'テスト', timeOnly:'', dept:'接続テスト', name:'テスト送信', correct:0, pct:0, passed:false });
+    alert('テスト送信しました。\n集約先のスプレッドシートに「接続テスト」の行が追加されていれば成功です。');
+  }
+}
+
+function renderAdminTable(){
+  const records=loadRecords();
+  const fDept=document.getElementById('filterDept').value;
+  const filtered=fDept?records.filter(r=>r.dept===fDept):records;
+
+  // 合格者は「人」単位（名前+部署でユニーク、合格していれば合格者）
+  const personMap={};
+  filtered.forEach(r=>{
+    const key=r.dept+'|'+r.name;
+    if(!personMap[key])personMap[key]={passed:false};
+    if(r.passed)personMap[key].passed=true;
+  });
+  const people=Object.keys(personMap).length;
+  const passedPeople=Object.values(personMap).filter(p=>p.passed).length;
+  const rate=people>0?Math.round(passedPeople/people*100):0;
+
+  document.getElementById('summaryPeople').textContent=people;
+  document.getElementById('summaryPassed').textContent=passedPeople;
+  document.getElementById('summaryRate').textContent=rate+'%';
+  document.getElementById('summaryAttempts').textContent=filtered.length;
+
+  const tbody=document.getElementById('adminTableBody');
+  if(filtered.length===0){ tbody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-dim);">まだ受験記録がありません</td></tr>'; return; }
+  const sorted=[...filtered].reverse();
+  tbody.innerHTML=sorted.map(r=>{
+    const pctColor=r.passed?'var(--correct)':'var(--wrong)';
+    return `<tr><td style="color:var(--text-dim);font-size:12px;white-space:nowrap">${r.date}</td><td><span class="badge-dept">${r.dept}</span></td><td style="font-weight:700">${r.name}</td><td>${r.correct}/20</td><td><span class="score-pct" style="color:${pctColor}">${r.pct}%</span></td><td><span class="badge-pass ${r.passed?'yes':'no'}">${r.passed?'合格':'不合格'}</span></td></tr>`;
+  }).join('');
+}
+
+function exportCSV(){
+  const records=loadRecords();
+  if(records.length===0){alert('データがありません。');return;}
+  const header='回答日,時刻,部署,名前,正解数,正解率,合否\n';
+  const rows=records.map(r=>`${r.dateOnly||r.date},${r.timeOnly||''},${r.dept},${r.name},${r.correct},${r.pct}%,${r.passed?'合格':'不合格'}`).join('\n');
+  const blob=new Blob(['\uFEFF'+header+rows],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download='個人情報クイズ_受験記録.csv'; a.click(); URL.revokeObjectURL(url);
+}
+
+function clearData(){
+  if(confirm('すべての受験記録を削除しますか？\nこの操作は取り消せません。')){
+    localStorage.removeItem(STORAGE_KEY); renderAdminTable(); alert('削除しました。');
+  }
+}
+</script>
+</body>
+</html>
